@@ -288,8 +288,8 @@ p {margin:10px auto 18px;font-weight:500}
 .solution {width:min(78cqh,80cqw);height:100%;position:absolute;pointer-events:none}
 .solution>svg {height:100%}
 .solution .cube {transform-box:fill-box;transform-origin:center}
-.win .solution .robot {animation:jump .55s .85s ease-in-out}
-.solution .face {animation:reveal .45s .28s backwards}
+.win .solution .robot {animation:jump .55s var(--settle,.85s) ease-in-out}
+.solution .face {animation:reveal .45s calc(var(--settle,.6s) - .3s) backwards}
 @keyframes reveal {from{opacity:0} to{opacity:1}}
 .win .div .bot:not(.focus-bot) {opacity:.5}
 .win .div .bot:not(.focus-bot) .robot {animation:none}
@@ -1154,7 +1154,7 @@ function showSolution() {
   if(op==='div') {
     $('.bot').classList.add('focus-bot');
     showTip(`${answer} each!`);
-    return;
+    return 0;
   }
   const pieces=$$('#stage .cube:not(.removed)').map(unit=>({
     rect:unit.querySelector('use').getBoundingClientRect(),
@@ -1180,12 +1180,18 @@ function showSolution() {
     return {unit,from:`translate(${dx}px, ${dy}px) scale(${rect.width/dest.width})`};
   });
   $('.squad').classList.add('solved');
-  if (reduce) return;
+  if (reduce) return 0;
+  // Pause so the groups are seen in place, then move the blocks a few at a
+  // time, slowly enough to follow them into the answer.
+  const pause=450, spread=Math.min(1300,110*answer), move=950;
+  const settle=pause+spread+move;
+  result.style.setProperty('--settle',settle+'ms');
   moves.forEach(({unit,from},i)=>{
     unit.animate([{transform:from},{transform:'none'}],{
-      duration:530,delay:160*i/answer,fill:'backwards',easing:'cubic-bezier(.36,0,.2,1.1)'
+      duration:move,delay:pause+spread*i/answer,fill:'backwards',easing:'cubic-bezier(.45,0,.2,1.05)'
     });
   });
+  return settle;
 }
 
 function attempt(button) {
@@ -1224,7 +1230,7 @@ function attempt(button) {
   announce(`Great job${player?', '+player:''}! ${phrase}`);
   sound([523,659,784,1047],.097,.43);
   if(remembered) showTip('You remembered!');
-  showSolution();
+  const settle=showSolution();
   confetti();
   if(remembered) read(`You remembered! ${phrase}`);
   else if(prefs.auto) read(phrase);
@@ -1232,7 +1238,7 @@ function attempt(button) {
     if (prefs.stars%5===0) reward();
     else if (prefs.streak>=10 && prefs.level<levels.length-1) levelUp();
     else nextProblem();
-  },(prefs.auto || remembered) && prefs.sound?3450:2020);
+  },Math.max((prefs.auto || remembered) && prefs.sound?3450:2020,settle+1500));
 }
 function openPopup(name,html) {
   lastDialog=name;
